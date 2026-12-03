@@ -1,0 +1,104 @@
+[package]
+name = "comfy-draw"
+version = "0.1.0"
+edition = "2024"
+description = "MCP server that lets Claude draw pictures with a local ComfyUI"
+license = "MIT"
+publish = false
+
+[dependencies]
+base64 = "0.23.1"
+# The command line: commands, `--help` and `--version`.
+clap = { version = "4.6.10", features = ["derive"] }
+# A random seed when the caller gives none.
+getrandom = "0.4.3"
+# The preview Claude sees: the PNG from ComfyUI, scaled down and sent as JPEG.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+# Local time in the names of the saved files.
+jiff = "1.0.3"
+# The global allocator: Microsoft's own bindings (contrib/rust), taken from git. The crate
+# of this name on crates.io is another project. `no_thp` saves memory on Linux (CLAUDE.md).
+mimalloc = { git = "https://github.com/microsoft/mimalloc", tag = "v3.7.2", features = [
+    "no_thp",
+] }
+# Plain HTTP to ComfyUI on the loopback: no TLS, and no system proxy, which could
+# otherwise route 127.0.0.1 through a proxy.
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "query"] }
+rmcp = { version = "3.12.0", default-features = false, features = [
+    "macros",
+    "schemars",
+    "server",
+    "transport-io",
+] }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = [
+    "fs",
+    "io-std",
+    "io-util",
+    "macros",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+
+[lints.rust]
+# `forbid`: no `#[allow]` can turn it back on.
+unsafe_code = "forbid"
+# A `pub` item that nothing outside the crate can reach.
+unreachable_pub = "deny"
+
+[lints.clippy]
+# The stricter group. The priority lets the single lints here override it.
+pedantic = { level = "deny", priority = -1 }
+
+# Turning a lint off takes a reason.
+allow_attributes_without_reason = "deny"
+# A `#[must_use]` value, a `Result` above all, is not dropped by `let _ =`.
+let_underscore_must_use = "deny"
+# No debugging output left in the code. Standard output is the MCP transport:
+# anything printed there breaks the protocol. Diagnostics go to standard error.
+dbg_macro = "deny"
+print_stdout = "deny"
+
+# Production code must not panic: return an error or handle the case. Tests may
+# (clippy.toml and the `cfg_attr` at the top of src/main.rs).
+# Panicking macros. `assert!` and its family have no lint of their own: they are
+# listed under `disallowed-macros` in clippy.toml.
+disallowed_macros = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+# Methods and expressions that panic.
+expect_used = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+unwrap_used = "deny"
+
+# The smallest binary that stays fast where it works: optimized for size as a whole,
+# and for speed in the crates that turn the PNG into the preview and in the
+# allocator. Measured when set: 3.0 MB and 22 ms for a preview, against 4.8 MB and
+# 23 ms with `opt-level = 3` everywhere, and 35 ms with `"z"` everywhere.
+[profile.release]
+opt-level = "z"
+# Whole-program ("fat") link-time optimization over one code generation unit.
+lto = "fat"
+codegen-units = 1
+# No unwinding tables. A panic, which could only come from a dependency, ends the
+# process instead of failing one call.
+panic = "abort"
+# No symbols and no debug information.
+strip = true
+
+[profile.release.package]
+crc32fast.opt-level = 3
+fdeflate.opt-level = 3
+image.opt-level = 3
+mimalloc-sys.opt-level = 3
+png.opt-level = 3
+simd-adler32.opt-level = 3
+zune-core.opt-level = 3
+zune-jpeg.opt-level = 3

@@ -1,0 +1,7 @@
+# The weights live on the host (COMFY_DRAW_DATA/models), mounted at /data/models.
+comfy_draw:
+  base_path: /data/models
+  diffusion_models: diffusion_models
+  text_encoders: text_encoders
+  vae: vae
+  loras: loras

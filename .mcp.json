@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "comfy-draw": {
+      "command": "${HOME}/.local/bin/comfy-draw"
+    }
+  }
+}

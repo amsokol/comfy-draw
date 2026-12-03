@@ -1,0 +1,17 @@
+# The weights ComfyUI needs, downloaded by `mise run models:download` into
+# $COMFY_DRAW_DATA/models/<folder>/. One file per line:
+#
+#   <folder> <url> <sha256>
+#
+# Each URL names a fixed commit of the repository, so the file cannot change
+# under the same line. The sha256 is the file's LFS hash on Hugging Face.
+
+# Z-Image-Turbo (Apache-2.0), ComfyUI's repackaging of Tongyi-MAI/Z-Image-Turbo,
+# commit of 2026-09-23.
+# The diffusion model in bf16: 12.3 GB, fits the 16 GB of the GPU.
+diffusion_models https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/diffusion_models/z_image_turbo_bf16.safetensors 2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6
+# The text encoder, Qwen3 4B in fp8: 5.6 GB. ComfyUI moves it out of video memory
+# once the prompt is encoded.
+text_encoders https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors 72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15
+# The VAE (the one of FLUX.1): 0.3 GB.
+vae https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38

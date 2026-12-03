@@ -1,0 +1,23 @@
+# ComfyUI for comfy-draw. Run it through mise (`mise run comfy:up`), which sets
+# COMFY_DRAW_DATA and creates its folders.
+name: comfy-draw
+
+services:
+  comfyui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: comfy-draw/comfyui:v0.46.0
+    # The GPU through the NVIDIA Container Toolkit's CDI devices.
+    devices:
+      - nvidia.com/gpu=all
+    # Loopback only: ComfyUI has no authentication.
+    ports:
+      - "127.0.0.1:8188:8188"
+    volumes:
+      - ${COMFY_DRAW_DATA:?run through mise}/models:/data/models:ro
+      - ${COMFY_DRAW_DATA:?run through mise}/output:/data/output
+      - ${COMFY_DRAW_DATA:?run through mise}/user:/data/user
+    # Started by hand only (`mise run comfy:up`): it does not come back after a
+    # reboot or a restart of Docker, so the GPU stays free until it is wanted.
+    restart: "no"

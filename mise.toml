@@ -1,0 +1,118 @@
+# The tools outside the Rust toolchain, and the tasks of the project.
+#
+# mise installs every tool at the version below and records it in `mise.lock`.
+# Rust, rustfmt and clippy come from `rust-toolchain.toml` through rustup.
+#
+# `mise run gate` is the check before a commit; `mise run format` formats in place.
+
+min_version = "2026.12.0"
+
+[settings]
+lockfile = true
+# Dependency quarantine: what mise resolves itself, the transitive packages of
+# npm tools included, is at least two days old. The exact versions below are not
+# filtered; check their publish time before setting or moving one.
+minimum_release_age = "2d"
+
+[env]
+# Where ComfyUI keeps the weights, its outputs and its user folder: outside the
+# repository, since the weights alone are about 18 GB. docker/compose.yaml mounts it.
+COMFY_DRAW_DATA = "{{env.HOME}}/.local/share/comfy-draw"
+COMFY_URL = "http://127.0.0.1:8188"
+
+[tools]
+# Rust: the checks of the dependency graph (deny.toml), and of dependencies the
+# manifest names but the code never uses.
+cargo-deny = "0.22.2"
+"github:Boshen/cargo-shear" = "1.14.1"
+
+# Markdown (.markdownlint-cli2.yaml).
+node = "26.14.0"
+"npm:markdownlint-cli2" = "0.24.2"
+
+# Dockerfile (docker/Dockerfile).
+hadolint = "2.15.1"
+
+# --- ComfyUI in Docker ---------------------------------------------------------
+
+[tasks."models:download"]
+description = "Download the weights in models.txt and check their sha256 (resumable)"
+run = "scripts/download-models.sh models.txt \"$COMFY_DRAW_DATA/models\""
+
+[tasks."comfy:build"]
+description = "Build the ComfyUI image"
+run = "docker compose -f docker/compose.yaml build"
+
+[tasks."comfy:up"]
+description = "Start ComfyUI on 127.0.0.1:8188"
+run = [
+  "mkdir -p \"$COMFY_DRAW_DATA/models\" \"$COMFY_DRAW_DATA/output\" \"$COMFY_DRAW_DATA/user\"",
+  "docker compose -f docker/compose.yaml up -d --wait",
+]
+
+[tasks."comfy:down"]
+description = "Stop ComfyUI"
+run = "docker compose -f docker/compose.yaml down"
+
+[tasks."comfy:logs"]
+description = "Follow the ComfyUI logs"
+run = "docker compose -f docker/compose.yaml logs -f"
+
+[tasks."comfy:free"]
+description = "Unload the models from video memory, ComfyUI keeps running"
+run = "curl -fsS -X POST -H 'Content-Type: application/json' -d '{\"unload_models\": true, \"free_memory\": true}' \"$COMFY_URL/free\""
+
+# --- The MCP server ------------------------------------------------------------
+
+[tasks.install]
+description = "Build the MCP server and install it as ~/.local/bin/comfy-draw"
+run = [
+  "cargo build --release --locked",
+  "install -D -m 755 target/release/comfy-draw \"$HOME/.local/bin/comfy-draw\"",
+]
+
+# --- Checks --------------------------------------------------------------------
+
+[tasks."fmt:rust"]
+description = "Fail on Rust that rustfmt would change"
+run = "cargo fmt --all --check"
+
+[tasks."lint:rust"]
+description = "clippy over every target, warnings denied"
+run = "cargo clippy --all-targets --locked -- -D warnings"
+
+[tasks."deny:rust"]
+description = "Vulnerabilities, licenses and sources of Cargo.lock (deny.toml; needs the network)"
+run = "cargo deny --locked check --hide-inclusion-graph"
+
+[tasks."shear:rust"]
+description = "Fail on a dependency Cargo.toml names but the code never uses"
+run = "cargo shear"
+
+[tasks."lint:markdown"]
+description = "markdownlint over the project's *.md"
+run = "markdownlint-cli2"
+
+[tasks."lint:docker"]
+description = "hadolint over the Dockerfile"
+run = "hadolint docker/Dockerfile"
+
+[tasks.test]
+description = "The unit tests (the integration test needs ComfyUI: `cargo test -- --ignored`)"
+run = "cargo test --locked"
+
+[tasks.gate]
+description = "The check before a commit"
+depends = [
+  "fmt:rust",
+  "lint:rust",
+  "deny:rust",
+  "shear:rust",
+  "lint:markdown",
+  "lint:docker",
+  "test",
+]
+
+[tasks.format]
+description = "Format the Rust in place"
+run = "cargo fmt --all"
